@@ -176,35 +176,39 @@ export class AgyOrchestrator {
       const hasPreviousSession = fs.existsSync(sessionMarker);
 
       const bin = this.getAgyBinary();
-      const args = ['-p', fullPrompt, '--output-format', 'stream-json', '--dangerously-skip-permissions'];
-      if (hasPreviousSession) {
-        args.push('--continue');
-      }
-      if (worker?.model) {
-        args.push('--model', worker.model);
-      }
-      if (worker?.effort) {
-        args.push('--effort', worker.effort);
-      }
-      for (const dir of task.extraDirs || []) {
-        args.push('--add-dir', dir);
-      }
 
-      const child = spawn(bin, args, {
-        cwd: workspaceDir,
-        env: {
-          ...process.env,
-          PATH: `${os.homedir()}/.local/bin:${process.env.PATH || ''}`,
-        },
-        shell: os.platform() === 'win32',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      const runAttempt = (includeEffort: boolean) => {
+        const args = ['-p', fullPrompt, '--output-format', 'stream-json', '--dangerously-skip-permissions'];
+        if (hasPreviousSession) {
+          args.push('--continue');
+        }
+        if (worker?.model) {
+          args.push('--model', worker.model);
+        }
+        const useEffort =
+          includeEffort && Boolean(worker?.effort) && !/neon/i.test(worker?.model || '');
+        if (useEffort && worker?.effort) {
+          args.push('--effort', worker.effort);
+        }
+        for (const dir of task.extraDirs || []) {
+          args.push('--add-dir', dir);
+        }
 
-      let stdoutBuffer = '';
-      let stderrBuffer = '';
-      let finalResult = '';
+        const child = spawn(bin, args, {
+          cwd: workspaceDir,
+          env: {
+            ...process.env,
+            PATH: `${os.homedir()}/.local/bin:${process.env.PATH || ''}`,
+          },
+          shell: os.platform() === 'win32',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
 
-      const handleLine = (line: string) => {
+        let stdoutBuffer = '';
+        let stderrBuffer = '';
+        let finalResult = '';
+
+        const handleLine = (line: string) => {
         const trimmed = line.trim();
         if (!trimmed) return;
         try {
@@ -270,19 +274,32 @@ export class AgyOrchestrator {
         done();
       });
 
-      child.on('close', (code) => {
-        if (stdoutBuffer.trim()) handleLine(stdoutBuffer);
-        if (code === 0) {
-          fs.writeFileSync(sessionMarker, new Date().toISOString(), 'utf8');
-          updateWorkerState(task.workerId, {
-            status: 'done',
-            speechBubble: 'Tugas selesai!',
-            activeTool: null,
-          });
-          this.emitWorker(task.workerId);
-          this.logPipeline(task.episodeId, task.workerId, 'Selesai (exit 0).');
-          task.resolve(finalResult.trim());
-        } else {
+        child.on('close', (code) => {
+          if (stdoutBuffer.trim()) handleLine(stdoutBuffer);
+          if (code === 0) {
+            fs.writeFileSync(sessionMarker, new Date().toISOString(), 'utf8');
+            updateWorkerState(task.workerId, {
+              status: 'done',
+              speechBubble: 'Tugas selesai!',
+              activeTool: null,
+            });
+            this.emitWorker(task.workerId);
+            this.logPipeline(task.episodeId, task.workerId, 'Selesai (exit 0).');
+            task.resolve(finalResult.trim());
+            done();
+            return;
+          }
+
+          if (useEffort && /--effort is not supported/i.test(stderrBuffer)) {
+            this.logPipeline(
+              task.episodeId,
+              task.workerId,
+              `Model "${worker?.model}" tidak mendukung --effort, mengulang tanpa --effort...`,
+            );
+            runAttempt(false);
+            return;
+          }
+
           const msg = stderrBuffer.trim() || `agy exited with code ${code}`;
           updateWorkerState(task.workerId, {
             status: 'error',
@@ -292,9 +309,11 @@ export class AgyOrchestrator {
           this.emitWorker(task.workerId);
           this.logPipeline(task.episodeId, task.workerId, `Gagal (code ${code}): ${msg.slice(0, 300)}`, 'error');
           task.reject(new Error(msg));
-        }
-        done();
-      });
+          done();
+        });
+      };
+
+      runAttempt(true);
     });
   }
 

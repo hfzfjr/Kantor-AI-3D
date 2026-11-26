@@ -6,7 +6,23 @@ const repoRoot = process.cwd();
 const outTarGz = path.join(repoRoot, 'dist', '_coolify_src.tar.gz');
 fs.mkdirSync(path.dirname(outTarGz), { recursive: true });
 
-execSync(`git archive --format=tar.gz -o "${outTarGz}" HEAD`, { cwd: repoRoot, stdio: 'inherit' });
+const filesToPack = [
+  'package.json',
+  'tsconfig.json',
+  'tsconfig.server.json',
+  'vite.config.ts',
+  'tailwind.config.js',
+  'postcss.config.js',
+  'index.html',
+  'Dockerfile',
+  'docker-compose.yml',
+  'README.md',
+  'src',
+  'scripts',
+  'n8n',
+].filter((f) => fs.existsSync(path.join(repoRoot, f)));
+
+execSync(`tar -czf "${outTarGz}" ${filesToPack.join(' ')}`, { cwd: repoRoot, stdio: 'inherit' });
 const archiveB64 = fs.readFileSync(outTarGz).toString('base64');
 
 const dockerfile = `FROM node:22-bookworm-slim

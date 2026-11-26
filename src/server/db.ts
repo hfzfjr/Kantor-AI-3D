@@ -376,6 +376,25 @@ export function updateEpisode(
   return merged;
 }
 
+export function deleteEpisode(id: string): boolean {
+  db.prepare('DELETE FROM pipeline_logs WHERE episode_id = ?').run(id);
+  const res = db.prepare('DELETE FROM episodes WHERE id = ?').run(id);
+  const epDir = path.join(EPISODES_DIR, id);
+  if (fs.existsSync(epDir)) {
+    fs.rmSync(epDir, { recursive: true, force: true });
+  }
+  return Number(res.changes || 0) > 0;
+}
+
+export function deleteFailedEpisodes(): number {
+  const rows = db.prepare("SELECT id FROM episodes WHERE stage = 'failed'").all() as Array<{ id: string }>;
+  let count = 0;
+  for (const row of rows) {
+    if (deleteEpisode(String(row.id))) count++;
+  }
+  return count;
+}
+
 export function getSettings(): AppSettings {
   const rows = db.prepare('SELECT key, value FROM settings').all();
   const out = { ...DEFAULT_SETTINGS } as Record<string, unknown>;

@@ -308,6 +308,13 @@ export const WorkerDrawer: React.FC<WorkerDrawerProps> = ({
                     <option value="Gemini 4 Carbon">Gemini 4 Carbon (Entitled / Hemat Kuota)</option>
                     <option value="Gemini 4 Hydrogen">Gemini 4 Hydrogen (Cepat & Ringan)</option>
                     <option value="Gemini 4 Neon">Gemini 4 Neon (High Capability)</option>
+                    <option value="Gemini 4 Argon">Gemini 4 Argon</option>
+                    <option value="Gemini 3.8 Flash">Gemini 3.8 Flash</option>
+                    <option value="Claude Sonnet 5.5">Claude Sonnet 5.5</option>
+                    <option value="Claude Opus 5.5">Claude Opus 5.5</option>
+                    <option value="Orchestrator (Carbon)">Orchestrator (Carbon)</option>
+                    <option value="Orchestrator (Neon)">Orchestrator (Neon)</option>
+                    <option value="GPT-OSS 120B">GPT-OSS 120B</option>
                   </select>
                 </label>
                 <label className="text-xs font-medium text-slate-300">

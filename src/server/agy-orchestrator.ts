@@ -177,18 +177,23 @@ export class AgyOrchestrator {
 
       const bin = this.getAgyBinary();
 
-      const runAttempt = (includeEffort: boolean) => {
+      const resolveAgyModel = (rawModel?: string, rawEffort?: string): string | undefined => {
+        const m = (rawModel || '').trim();
+        if (!m) return undefined;
+        if (m.endsWith(')') || /^gpt-oss/i.test(m)) return m;
+        const eff = (rawEffort || 'medium').toLowerCase();
+        const effLabel = eff === 'high' ? 'High' : eff === 'low' ? 'Low' : 'Medium';
+        return `${m} (${effLabel})`;
+      };
+
+      const runAttempt = (includeModel: boolean) => {
         const args = ['-p', fullPrompt, '--output-format', 'stream-json', '--dangerously-skip-permissions'];
         if (hasPreviousSession) {
           args.push('--continue');
         }
-        if (worker?.model) {
-          args.push('--model', worker.model);
-        }
-        const useEffort =
-          includeEffort && Boolean(worker?.effort) && !/neon/i.test(worker?.model || '');
-        if (useEffort && worker?.effort) {
-          args.push('--effort', worker.effort);
+        const resolvedModel = includeModel ? resolveAgyModel(worker?.model, worker?.effort) : undefined;
+        if (resolvedModel) {
+          args.push('--model', resolvedModel);
         }
         for (const dir of task.extraDirs || []) {
           args.push('--add-dir', dir);
@@ -290,11 +295,11 @@ export class AgyOrchestrator {
             return;
           }
 
-          if (useEffort && /--effort is not supported/i.test(stderrBuffer)) {
+          if (includeModel && /invalid model selection/i.test(stderrBuffer)) {
             this.logPipeline(
               task.episodeId,
               task.workerId,
-              `Model "${worker?.model}" tidak mendukung --effort, mengulang tanpa --effort...`,
+              `Model "${resolvedModel}" tidak dikenali agy CLI, mengulang dengan model default CLI...`,
             );
             runAttempt(false);
             return;

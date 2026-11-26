@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import {
+  deleteEpisode,
+  deleteFailedEpisodes,
   getEpisode,
   getSettings,
   getWorker,
@@ -116,6 +118,22 @@ export function createApiRouter(
     const ep = getEpisode(req.params.id);
     if (!ep) return res.status(404).json({ error: 'Episode not found' });
     res.json(ep);
+  });
+
+  router.delete('/episodes/:id', (req, res) => {
+    const deleted = deleteEpisode(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Episode not found' });
+    broadcast({ type: 'snapshot', workers: listWorkers(), episodes: listEpisodes(), settings: getSettings() });
+    res.json({ ok: true, id: req.params.id });
+  });
+
+  router.delete('/episodes', (req, res) => {
+    if (req.query.stage === 'failed') {
+      const deletedCount = deleteFailedEpisodes();
+      broadcast({ type: 'snapshot', workers: listWorkers(), episodes: listEpisodes(), settings: getSettings() });
+      return res.json({ ok: true, deletedCount });
+    }
+    return res.status(400).json({ error: 'Pass ?stage=failed to bulk delete failed episodes' });
   });
 
   router.post('/episodes', (req, res) => {

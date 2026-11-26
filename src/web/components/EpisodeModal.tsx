@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BarChart3, CheckCircle2, Film, Play, RotateCcw, Send, Settings, Sparkles, X } from 'lucide-react';
+import { BarChart3, CheckCircle2, Film, Play, RotateCcw, Send, Settings, Sparkles, Trash2, X } from 'lucide-react';
 import type { AppSettings, EpisodeRecord } from '../../shared/types';
 
 interface EpisodeModalProps {
@@ -163,6 +163,34 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({
     }
   };
 
+  const failedCount = episodes.filter((e) => e.stage === 'failed').length;
+
+  const handleDeleteEpisode = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setBusy(true);
+    try {
+      await fetch(`/api/episodes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (selectedId === id) {
+        setSelectedId(null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClearFailed = async () => {
+    if (failedCount === 0) return;
+    setBusy(true);
+    try {
+      await fetch('/api/episodes?stage=failed', { method: 'DELETE' });
+      if (activeEpisode?.stage === 'failed') {
+        setSelectedId(null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <dialog
       ref={dialogRef}
@@ -291,8 +319,21 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({
 
           {/* Episode List */}
           <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Daftar Episode ({episodes.length})
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Daftar Episode ({episodes.length})
+              </div>
+              {failedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleClearFailed}
+                  className="flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Hapus Gagal ({failedCount})
+                </button>
+              )}
             </div>
             <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
               {episodes.length === 0 ? (
@@ -301,11 +342,18 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({
                 </div>
               ) : (
                 episodes.map((ep) => (
-                  <button
+                  <div
                     key={ep.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedId(ep.id)}
-                    className={`w-full rounded-xl border p-3 text-left transition ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedId(ep.id);
+                      }
+                    }}
+                    className={`w-full cursor-pointer rounded-xl border p-3 text-left transition ${
                       activeEpisode?.id === ep.id
                         ? 'border-amber-400 bg-slate-900'
                         : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
@@ -313,12 +361,24 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-xs font-bold text-white">{ep.title}</span>
-                      <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">
-                        {ep.stage}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">
+                          {ep.stage}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={(e) => handleDeleteEpisode(ep.id, e)}
+                          title="Hapus episode"
+                          aria-label={`Hapus ${ep.title}`}
+                          className="rounded-md p-1 text-slate-500 transition hover:bg-rose-500/20 hover:text-rose-300 disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-1 truncate text-[11px] text-slate-400">{ep.topicPrompt}</p>
-                  </button>
+                  </div>
                 ))
               )}
             </div>
@@ -341,10 +401,10 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full flex-col items-center justify-center p-4 text-center">
-                      <Film className="mb-2 h-8 w-8 animate-pulse text-amber-400" />
+                    <div className="flex h-full flex-col items-center justify-center overflow-y-auto p-4 text-center">
+                      <Film className="mb-2 h-8 w-8 shrink-0 animate-pulse text-amber-400" />
                       <div className="text-xs font-bold text-white">Tahap: {activeEpisode.stage}</div>
-                      <div className="mt-1 text-[11px] text-slate-400">
+                      <div className="mt-1 break-words text-[11px] text-slate-400">
                         {activeEpisode.errorMessage
                           ? activeEpisode.errorMessage
                           : `Worker aktif: ${activeEpisode.activeWorkerId || '-'}`}

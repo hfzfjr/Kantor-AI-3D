@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -23,9 +24,17 @@ const filesToPack = [
 ].filter((f) => fs.existsSync(path.join(repoRoot, f)));
 
 execSync(`tar -czf "${outTarGz}" ${filesToPack.join(' ')}`, { cwd: repoRoot, stdio: 'inherit' });
-const archiveB64 = fs.readFileSync(outTarGz).toString('base64');
+const archiveBuf = fs.readFileSync(outTarGz);
+const archiveSha = crypto.createHash('sha256').update(archiveBuf).digest('hex');
+const archiveB64 = archiveBuf.toString('base64');
+const b64Lines = [];
+for (let i = 0; i < archiveB64.length; i += 76) {
+  b64Lines.push(archiveB64.slice(i, i + 76));
+}
+const b64Block = b64Lines.join('\n');
 
-const dockerfile = `FROM node:22-bookworm-slim
+const dockerfile = `# syntax=docker/dockerfile:1
+FROM node:22-bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
@@ -59,10 +68,13 @@ ENV CHROMIUM_PATH=/usr/bin/chromium
 ENV DATA_DIR=/app/data
 ENV PORT=3000
 
-RUN echo "${archiveB64}" | base64 -d | tar -xz -C /app \\
-  && npm install \\
-  && npm run build \\
-  && mkdir -p /app/data /root/.gemini /root/.config
+COPY <<'SRC_EOF' /tmp/src.b64
+${b64Block}
+SRC_EOF
+RUN node -e "const fs=require('fs'),c=require('crypto');const raw=fs.readFileSync('/tmp/src.b64','utf8');const b=Buffer.from(raw,'base64');const h=c.createHash('sha256').update(b).digest('hex');console.log('RAW',raw.length,'LEN',b.length,'SHA',h);if(h!=='${archiveSha}')throw new Error('SHA mismatch raw='+raw.length+' len='+b.length+' sha='+h);fs.writeFileSync('/tmp/src.tar.gz',b);" && rm -f /tmp/src.b64
+RUN tar -xzf /tmp/src.tar.gz -C /app && rm -f /tmp/src.tar.gz
+RUN npm install --no-audit --no-fund
+RUN npm run build && mkdir -p /app/data /root/.gemini /root/.config
 
 EXPOSE 3000
 

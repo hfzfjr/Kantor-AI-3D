@@ -1,0 +1,109 @@
+{
+  "name": "Kantor AI 3D - Multi-Platform Short Video Publisher",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kantor-ai-publish",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Publish Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$json.body.videoUrl}}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "download-mp4",
+      "name": "Download Rendered MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{$('Webhook Publish Trigger').item.json.body.youtube.title}}",
+        "regionCode": "ID",
+        "options": {
+          "description": "={{$('Webhook Publish Trigger').item.json.body.youtube.description}}",
+          "privacyStatus": "public"
+        }
+      },
+      "id": "youtube-upload",
+      "name": "Upload YouTube Shorts",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/{{$env.IG_USER_ID}}/media",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "media_type", "value": "REELS" },
+            { "name": "video_url", "value": "={{$('Webhook Publish Trigger').item.json.body.videoUrl}}" },
+            { "name": "caption", "value": "={{$('Webhook Publish Trigger').item.json.body.instagram.caption}}" },
+            { "name": "access_token", "value": "={{$env.IG_GRAPH_TOKEN}}" }
+          ]
+        }
+      },
+      "id": "instagram-reels",
+      "name": "Create Instagram Reels Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{$env.TIKTOK_ACCESS_TOKEN}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"post_info\": {\n    \"title\": \"{{$json.body.tiktok.caption}}\",\n    \"privacy_level\": \"PUBLIC_TO_EVERYONE\"\n  },\n  \"source_info\": {\n    \"source\": \"PULL_FROM_URL\",\n    \"video_url\": \"{{$('Webhook Publish Trigger').item.json.body.videoUrl}}\"\n  }\n}"
+      },
+      "id": "tiktok-post",
+      "name": "Publish to TikTok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 460]
+    }
+  ],
+  "connections": {
+    "Webhook Publish Trigger": {
+      "main": [[{ "node": "Download Rendered MP4", "type": "main", "index": 0 }]]
+    },
+    "Download Rendered MP4": {
+      "main": [
+        [
+          { "node": "Upload YouTube Shorts", "type": "main", "index": 0 },
+          { "node": "Create Instagram Reels Container", "type": "main", "index": 0 },
+          { "node": "Publish to TikTok", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

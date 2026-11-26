@@ -1,0 +1,21 @@
+services:
+  kantor-ai-3d:
+    build: .
+    container_name: kantor-ai-3d
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATA_DIR=/app/data
+      - PUBLIC_BASE_URL=https://office.hafizfajar.com
+      - MAX_CONCURRENT_AGY=1
+    volumes:
+      - kantor_agy_gemini:/root/.gemini
+      - kantor_agy_config:/root/.config
+      - kantor_office_data:/app/data
+
+volumes:
+  kantor_agy_gemini:
+  kantor_agy_config:
+  kantor_office_data:

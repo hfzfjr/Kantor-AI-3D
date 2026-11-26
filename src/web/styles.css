@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #050a18;
+  color: #f1f5f9;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Native Modal Dialog rules (modern-web-guidance: dialog) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.75);
+  backdrop-filter: blur(6px);
+}
+
+.AppModal {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f8fafc;
+  max-width: min(1080px, 95dvw);
+  max-height: 90svh;
+  overflow: visible;
+}
+
+.WorkerDrawer {
+  inset: 0;
+  width: 100dvw;
+  height: 100svh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.WorkerDrawer[open] {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.WorkerDrawer-sheet {
+  width: min(760px, 94dvw);
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: #0a1026;
+  color: #f8fafc;
+  border-left: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65);
+  overflow-y: auto;
+}

@@ -1,0 +1,52 @@
+{
+  "name": "Kantor AI 3D - Sync Analytics Feedback Loop",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 12 }]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every 12 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://office.hafizfajar.com/api/episodes",
+        "options": {}
+      },
+      "id": "fetch-episodes",
+      "name": "Fetch Published Episodes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://office.hafizfajar.com/api/webhooks/analytics",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"episodeId\": \"{{$json.id}}\",\n  \"views\": {{$json.views || 0}},\n  \"likes\": {{$json.likes || 0}},\n  \"comments\": {{$json.comments || 0}},\n  \"shares\": {{$json.shares || 0}},\n  \"avgRetentionPct\": {{$json.avgRetentionPct || 70}},\n  \"topCommentPattern\": \"Penonton suka plot twist & minta part 2\",\n  \"nextIdeaRecommendation\": \"Pertajam hook 3 detik pertama\"\n}"
+      },
+      "id": "send-to-kantor",
+      "name": "Send Feedback to Laras (Worker 5)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 300]
+    }
+  ],
+  "connections": {
+    "Every 12 Hours": {
+      "main": [[{ "node": "Fetch Published Episodes", "type": "main", "index": 0 }]]
+    },
+    "Fetch Published Episodes": {
+      "main": [[{ "node": "Send Feedback to Laras (Worker 5)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

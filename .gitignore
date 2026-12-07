@@ -6,5 +6,7 @@ data/
 *.mp4
 *.mp3
 *.wav
+*.jpg
 .DS_Store
 out/
+scratch/
